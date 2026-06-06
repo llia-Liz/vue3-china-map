@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国地图可视化 - 省级数据展示</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+            font-size: 32px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+        }
+        .map-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            overflow: hidden;
+        }
+        #map {
+            height: 600px;
+            width: 100%;
+        }
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .panel h3 {
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        /* 图例 */
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 15px;
+            border-radius: 3px;
+            margin-right: 10px;
+            border: 1px solid #ddd;
+        }
+        /* 数据卡片 */
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .stat-card .label {
+            font-size: 12px;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+        .stat-card .value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        /* 省份列表 */
+        .province-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .province-item {
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .province-item:hover {
+            background: #f0f4ff;
+            border-left-color: #667eea;
+        }
+        .province-item.active {
+            background: #e8ebff;
+            border-left-color: #667eea;
+        }
+        .province-item .name {
+            font-weight: bold;
+            color: #333;
+        }
+        .province-item .data {
+            font-size: 12px;
+            color: #666;
+            margin-top: 2px;
+        }
+        /* 指标切换 */
+        .indicator-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .indicator-tab {
+            padding: 8px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .indicator-tab.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: white;
+        }
+        /* 信息面板 */
+        .info-panel {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+        .info-panel .title {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .info-panel .detail {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        .info-panel .detail .label {
+            color: #666;
+        }
+        .info-panel .detail .value {
+            color: #333;
+            font-weight: 500;
+        }
+        /* 加载状态 */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #666;
+        }
+        .loading::after {
+            content: '';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+        @keyframes dots {
+            0%, 20% { content: ''; }
+            40% { content: '.'; }
+            60% { content: '..'; }
+            80%, 100% { content: '...'; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗺️ 中国省级行政区数据可视化</h1>
+        
+        <div class="main-content">
+            <!-- 地图区域 -->
+            <div class="map-container">
+                <div id="map">
+                    <div class="loading">地图加载中</div>
+                </div>
+            </div>
+
+            <!-- 侧边栏 -->
+            <div class="sidebar">
+                <!-- 统计卡片 -->
+                <div class="panel">
+                    <h3>📊 全国统计</h3>
+                    <div class="stat-card">
+                        <div class="label">省级行政区</div>
+                        <div class="value">34</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">总人口（亿）</div>
+                        <div class="value">14.1</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">GDP（万亿）</div>
+                        <div class="value">126</div>
+                    </div>
+                </div>
+
+                <!-- 指标切换 -->
+                <div class="panel">
+                    <h3>🎨 着色指标</h3>
+                    <div class="indicator-tabs">
+                        <div class="indicator-tab active" data-indicator="population">人口</div>
+                        <div class="indicator-tab" data-indicator="gdp">GDP</div>
+                        <div class="indicator-tab" data-indicator="area">面积</div>
+                    </div>
+                    
+                    <!-- 图例 -->
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #fff5eb;"></div>
+                            <span>低</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #fdcdac;"></div>
+                            <span>较低</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #fc8d62;"></div>
+                            <span>中等</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #e74c3c;"></div>
+                            <span>较高</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background: #990000;"></div>
+                            <span>高</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 省份列表 -->
+                <div class="panel">
+                    <h3>📍 省份列表</h3>
+                    <div class="province-list" id="provinceList"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 信息面板 -->
+        <div class="panel" style="margin-top: 20px;">
+            <h3>💬 选中区域信息</h3>
+            <div class="info-panel" id="infoPanel">
+                <div class="title">点击地图上的省份查看详细信息</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        console.log('🌍 开始加载中国地图可视化...');
+
+        // ========================================
+        // 模拟数据（2023年统计数据）
+        // ========================================
+        const provinceData = {
+            '北京市': { population: 2184, gdp: 4376, area: 16411, capital: '北京', region: '华北' },
+            '天津市': { population: 1363, gdp: 1631, area: 11966, capital: '天津', region: '华北' },
+            '河北省': { population: 7420, gdp: 4237, area: 188800, capital: '石家庄', region: '华北' },
+            '山西省': { population: 3481, gdp: 2564, area: 156700, capital: '太原', region: '华北' },
+            '内蒙古自治区': { population: 2401, gdp: 2316, area: 1183000, capital: '呼和浩特', region: '华北' },
+            '辽宁省': { population: 4191, gdp: 3199, area: 145900, capital: '沈阳', region: '东北' },
+            '吉林省': { population: 2347, gdp: 1307, area: 187400, capital: '长春', region: '东北' },
+            '黑龙江省': { population: 3099, gdp: 1890, area: 473000, capital: '哈尔滨', region: '东北' },
+            '上海市': { population: 2487, gdp: 4722, area: 6340, capital: '上海', region: '华东' },
+            '江苏省': { population: 8515, gdp: 12298, area: 107200, capital: '南京', region: '华东' },
+            '浙江省': { population: 6577, gdp: 8864, area: 105500, capital: '杭州', region: '华东' },
+            '安徽省': { population: 6127, gdp: 4505, area: 140100, capital: '合肥', region: '华东' },
+            '福建省': { population: 4188, gdp: 5311, area: 121400, capital: '福州', region: '华东' },
+            '江西省': { population: 4528, gdp: 3207, area: 166900, capital: '南昌', region: '华东' },
+            '山东省': { population: 10162, gdp: 9207, area: 157100, capital: '济南', region: '华东' },
+            '河南省': { population: 9872, gdp: 6134, area: 167000, capital: '郑州', region: '华中' },
+            '湖北省': { population: 5844, gdp: 5373, area: 185900, capital: '武汉', region: '华中' },
+            '湖南省': { population: 6604, gdp: 4867, area: 211800, capital: '长沙', region: '华中' },
+            '广东省': { population: 12656, gdp: 13457, area: 179800, capital: '广州', region: '华南' },
+            '广西壮族自治区': { population: 5047, gdp: 2630, area: 236700, capital: '南宁', region: '华南' },
+            '海南省': { population: 1020, gdp: 681, area: 35400, capital: '海口', region: '华南' },
+            '重庆市': { population: 3213, gdp: 3370, area: 82400, capital: '重庆', region: '西南' },
+            '四川省': { population: 8372, gdp: 5674, area: 486000, capital: '成都', region: '西南' },
+            '贵州省': { population: 3856, gdp: 2016, area: 176200, capital: '贵阳', region: '西南' },
+            '云南省': { population: 4693, gdp: 3240, area: 394100, capital: '昆明', region: '西南' },
+            '西藏自治区': { population: 366, gdp: 239, area: 1230000, capital: '拉萨', region: '西南' },
+            '陕西省': { population: 3956, gdp: 3318, area: 205800, capital: '西安', region: '西北' },
+            '甘肃省': { population: 2490, gdp: 1120, area: 454400, capital: '兰州', region: '西北' },
+            '青海省': { population: 594, gdp: 361, area: 722300, capital: '西宁', region: '西北' },
+            '宁夏回族自治区': { population: 725, gdp: 562, area: 66400, capital: '银川', region: '西北' },
+            '新疆维吾尔自治区': { population: 2587, gdp: 1774, area: 1660000, capital: '乌鲁木齐', region: '西北' },
+            '香港特别行政区': { population: 741, gdp: 3681, area: 1106, capital: '香港', region: '华南' },
+            '澳门特别行政区': { population: 68, gdp: 261, area: 32.9, capital: '澳门', region: '华南' },
+            '台湾省': { population: 2356, gdp: 6130, area: 36000, capital: '台北', region: '华东' }
+        };
+
+        // ========================================
+        // 颜色渐变函数
+        // ========================================
+        function getColor(value, indicator) {
+            const values = Object.values(provinceData).map(p => p[indicator]);
+            const min = Math.min(...values);
+            const max = Math.max(...values);
+            const normalized = (value - min) / (max - min);
+
+            if (normalized < 0.2) return '#fff5eb';
+            if (normalized < 0.4) return '#fdcdac';
+            if (normalized < 0.6) return '#fc8d62';
+            if (normalized < 0.8) return '#e74c3c';
+            return '#990000';
+        }
+
+        // ========================================
+        // 初始化地图
+        // ========================================
+        let map, geoJsonLayer;
+        let currentIndicator = 'population';
+
+        function initMap() {
+            map = L.map('map').setView([35.0, 105.0], 5);
+
+            // 高德地图瓦片
+            L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}', {
+                subdomains: ['1', '2', '3', '4'],
+                maxZoom: 18,
+                attribution: '© 高德地图'
+            }).addTo(map);
+
+            // 添加比例尺
+            L.control.scale({ imperial: false }).addTo(map);
+
+            // 加载中国省级边界数据
+            loadProvinceData();
+
+            console.log('✅ 地图初始化完成');
+        }
+
+        // ========================================
+        // 加载省级边界数据并渲染
+        // ========================================
+        function loadProvinceData() {
+            // 使用 GitHub 上的中国省级边界 GeoJSON
+            const url = 'https://raw.githubusercontent.com/zhmiao/geojson-china/master/geojson/china-province.geojson';
+            
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    renderProvinceLayer(data);
+                    renderProvinceList();
+                    console.log('🎉 中国省级地图加载完成！');
+                })
+                .catch(error => {
+                    console.error('❌ 加载地图数据失败:', error);
+                    // 使用简化的边界数据作为后备
+                    renderSimpleChinaMap();
+                });
+        }
+
+        // ========================================
+        // 渲染省份图层
+        // ========================================
+        function renderProvinceLayer(data) {
+            // 移除旧图层
+            if (geoJsonLayer) {
+                map.removeLayer(geoJsonLayer);
+            }
+
+            geoJsonLayer = L.geoJSON(data, {
+                style: function(feature) {
+                    const name = feature.properties.name || feature.properties.NAME || '未知';
+                    const province = provinceData[name];
+                    const value = province ? province[currentIndicator] : 0;
+                    return {
+                        fillColor: getColor(value, currentIndicator),
+                        weight: 2,
+                        opacity: 1,
+                        color: '#333',
+                        dashArray: '',
+                        fillOpacity: 0.7
+                    };
+                },
+                onEachFeature: function(feature, layer) {
+                    const name = feature.properties.name || feature.properties.NAME || '未知';
+                    const province = provinceData[name];
+
+                    layer.on({
+                        mouseover: function(e) {
+                            const layer = e.target;
+                            layer.setStyle({
+                                weight: 3,
+                                color: '#667eea',
+                                fillOpacity: 0.9
+                            });
+                            layer.bringToFront();
+
+                            // 更新信息面板
+                            updateInfoPanel(name, province);
+                        },
+                        mouseout: function(e) {
+                            geoJsonLayer.resetStyle(e.target);
+                        },
+                        click: function(e) {
+                            const layer = e.target;
+                            map.fitBounds(layer.getBounds());
+                            
+                            // 高亮选中省份
+                            geoJsonLayer.eachLayer(function(l) {
+                                l.setStyle({ weight: 2 });
+                            });
+                            layer.setStyle({ weight: 4, color: '#667eea' });
+
+                            // 更新信息面板
+                            updateInfoPanel(name, province);
+                        }
+                    });
+                }
+            }).addTo(map);
+
+            // 添加省会标记
+            addCapitalMarkers();
+        }
+
+        // ========================================
+        // 添加省会城市标记
+        // ========================================
+        function addCapitalMarkers() {
+            const capitals = [
+                { name: '北京', coords: [39.9042, 116.4074] },
+                { name: '天津', coords: [39.0842, 117.2009] },
+                { name: '石家庄', coords: [38.0428, 114.5149] },
+                { name: '太原', coords: [37.8706, 112.5489] },
+                { name: '呼和浩特', coords: [40.8414, 111.7519] },
+                { name: '沈阳', coords: [41.8057, 123.4315] },
+                { name: '长春', coords: [43.8171, 125.3235] },
+                { name: '哈尔滨', coords: [45.8038, 126.5350] },
+                { name: '上海', coords: [31.2304, 121.4737] },
+                { name: '南京', coords: [32.0603, 118.7969] },
+                { name: '杭州', coords: [30.2741, 120.1551] },
+                { name: '合肥', coords: [31.8206, 117.2272] },
+                { name: '福州', coords: [26.0745, 119.2965] },
+                { name: '南昌', coords: [28.6820, 115.8579] },
+                { name: '济南', coords: [36.6512, 117.1201] },
+                { name: '郑州', coords: [34.7466, 113.6253] },
+                { name: '武汉', coords: [30.5928, 114.3055] },
+                { name: '长沙', coords: [28.2282, 112.9388] },
+                { name: '广州', coords: [23.1291, 113.2644] },
+                { name: '南宁', coords: [22.8170, 108.3665] },
+                { name: '海口', coords: [20.0174, 110.3492] },
+                { name: '重庆', coords: [29.5630, 106.5516] },
+                { name: '成都', coords: [30.5728, 104.0668] },
+                { name: '贵阳', coords: [26.6470, 106.6302] },
+                { name: '昆明', coords: [25.0389, 102.7183] },
+                { name: '拉萨', coords: [29.6500, 91.1000] },
+                { name: '西安', coords: [34.3416, 108.9398] },
+                { name: '兰州', coords: [36.0611, 103.8343] },
+                { name: '西宁', coords: [36.6171, 101.7782] },
+                { name: '银川', coords: [38.4872, 106.2309] },
+                { name: '乌鲁木齐', coords: [43.8256, 87.6168] },
+                { name: '香港', coords: [22.3193, 114.1694] },
+                { name: '澳门', coords: [22.1987, 113.5439] },
+                { name: '台北', coords: [25.0330, 121.5654] }
+            ];
+
+            capitals.forEach(capital => {
+                L.marker(capital.coords, {
+                    icon: L.divIcon({
+                        html: `<div style="
+                            background: #667eea;
+                            width: 14px;
+                            height: 14px;
+                            border-radius: 50%;
+                            border: 3px solid white;
+                            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                        "></div>`,
+                        iconSize: [14, 14],
+                        iconAnchor: [7, 7],
+                        popupAnchor: [0, -8]
+                    })
+                }).addTo(map)
+                .bindPopup(`<strong>${capital.name}</strong>`);
+            });
+        }
+
+        // ========================================
+        // 渲染省份列表
+        // ========================================
+        function renderProvinceList() {
+            const list = document.getElementById('provinceList');
+            list.innerHTML = '';
+
+            Object.keys(provinceData).sort().forEach(name => {
+                const province = provinceData[name];
+                const item = document.createElement('div');
+                item.className = 'province-item';
+                item.innerHTML = `
+                    <div class="name">${name}</div>
+                    <div class="data">
+                        ${province.population}万 | ${province.gdp}亿
+                    </div>
+                `;
+                item.addEventListener('click', () => {
+                    // 高亮选中项
+                    document.querySelectorAll('.province-item').forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+
+                    updateInfoPanel(name, province);
+                });
+                list.appendChild(item);
+            });
+        }
+
+        // ========================================
+        // 更新信息面板
+        // ========================================
+        function updateInfoPanel(name, province) {
+            const panel = document.getElementById('infoPanel');
+            if (!province) {
+                panel.innerHTML = '<div class="title">点击地图上的省份查看详细信息</div>';
+                return;
+            }
+
+            panel.innerHTML = `
+                <div class="title">${name}</div>
+                <div class="detail">
+                    <span class="label">省会/首府：</span>
+                    <span class="value">${province.capital}</span>
+                </div>
+                <div class="detail">
+                    <span class="label">所属区域：</span>
+                    <span class="value">${province.region}</span>
+                </div>
+                <div class="detail">
+                    <span class="label">人口：</span>
+                    <span class="value">${province.population} 万</span>
+                </div>
+                <div class="detail">
+                    <span class="label">GDP：</span>
+                    <span class="value">${province.gdp} 亿元</span>
+                </div>
+                <div class="detail">
+                    <span class="label">面积：</span>
+                    <span class="value">${province.area.toLocaleString()} km²</span>
+                </div>
+            `;
+        }
+
+        // ========================================
+        // 简化的中国地图（备用）
+        // ========================================
+        function renderSimpleChinaMap() {
+            // 创建简化的中国轮廓多边形
+            const chinaOutline = {
+                type: 'FeatureCollection',
+                features: [{
+                    type: 'Feature',
+                    properties: { name: '中国' },
+                    geometry: {
+                        type: 'Polygon',
+                        coordinates: [[
+                            [73.5, 53.5], [135.0, 53.5], [135.0, 18.0], [108.0, 18.0],
+                            [108.0, 22.0], [100.0, 22.0], [100.0, 28.0], [92.0, 28.0],
+                            [92.0, 36.0], [73.5, 36.0], [73.5, 53.5]
+                        ]]
+                    }
+                }]
+            };
+
+            L.geoJSON(chinaOutline, {
+                style: {
+                    fillColor: '#e8e8e8',
+                    weight: 2,
+                    color: '#333',
+                    fillOpacity: 0.5
+                }
+            }).addTo(map);
+
+            // 添加省会标记
+            addCapitalMarkers();
+        }
+
+        // ========================================
+        // 指标切换事件
+        // ========================================
+        document.querySelectorAll('.indicator-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                // 更新选中状态
+                document.querySelectorAll('.indicator-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+
+                // 更新当前指标
+                currentIndicator = tab.dataset.indicator;
+
+                // 重新渲染图层
+                if (geoJsonLayer) {
+                    geoJsonLayer.eachLayer(function(layer) {
+                        const feature = layer.feature;
+                        const name = feature.properties.name || feature.properties.NAME || '未知';
+                        const province = provinceData[name];
+                        const value = province ? province[currentIndicator] : 0;
+                        layer.setStyle({
+                            fillColor: getColor(value, currentIndicator)
+                        });
+                    });
+                }
+
+                console.log(`🔄 切换指标为: ${currentIndicator}`);
+            });
+        });
+
+        // ========================================
+        // 页面加载完成后初始化
+        // ========================================
+        document.addEventListener('DOMContentLoaded', initMap);
+    </script>
+</body>
+</html>

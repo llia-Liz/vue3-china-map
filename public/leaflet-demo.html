@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leaflet 地图组件 - AI 生成示例</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .description {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .description h2 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .description ul {
+            margin-left: 20px;
+            color: #666;
+        }
+        
+        .description li {
+            margin: 5px 0;
+        }
+        
+        #map {
+            height: 500px;
+            width: 100%;
+            border: 3px solid #3388ff;
+            border-radius: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+        
+        .info-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .info-panel h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        .feature-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .feature-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .feature-item h4 {
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .feature-item p {
+            color: #666;
+            font-size: 0.9em;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: white;
+        }
+        
+        .loading::after {
+            content: '';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+        
+        @keyframes dots {
+            0%, 20% { content: ''; }
+            40% { content: '.'; }
+            60% { content: '..'; }
+            80%, 100% { content: '...'; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗺️ Leaflet 交互式地图组件</h1>
+        
+        <div class="description">
+            <h2>AI 生成的地图组件功能说明</h2>
+            <ul>
+                <li>基于 OpenStreetMap 瓦片图层</li>
+                <li>支持缩放、拖拽等交互操作</li>
+                <li>包含多个城市标记点</li>
+                <li>可点击查看详细信息</li>
+            </ul>
+        </div>
+        
+        <div id="map"></div>
+        
+        <div class="info-panel">
+            <h3>📍 功能特点</h3>
+            <div class="feature-list">
+                <div class="feature-item">
+                    <h4>🏛️ 地图中心</h4>
+                    <p>北京市 (39.9042°N, 116.4074°E)</p>
+                </div>
+                <div class="feature-item">
+                    <h4>🔍 缩放控制</h4>
+                    <p>支持滚轮缩放和按钮缩放</p>
+                </div>
+                <div class="feature-item">
+                    <h4>📌 标记点</h4>
+                    <p>包含北京、上海、广州标记</p>
+                </div>
+                <div class="feature-item">
+                    <h4>💬 弹出信息</h4>
+                    <p>点击标记查看详细信息</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // ========================================
+        // AI 生成的 Leaflet 地图初始化代码
+        // ========================================
+        
+        console.log('🌍 开始初始化 Leaflet 地图...');
+
+        // 初始化地图，中心点设为北京
+        const map = L.map('map', {
+            center: [39.9042, 116.4074],  // 北京坐标
+            zoom: 5,                        // 初始缩放级别
+            scrollWheelZoom: true,          // 允许滚轮缩放
+            doubleClickZoom: true            // 允许双击缩放
+        });
+
+        console.log('✅ 地图对象创建成功');
+
+        // 添加高德地图瓦片图层（国内访问稳定）
+        L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+            subdomains: ['1', '2', '3', '4'],
+            maxZoom: 18,
+            attribution: '© 高德地图'
+        }).addTo(map);
+
+        console.log('✅ 瓦片图层添加成功');
+
+        // 城市数据
+        const cities = [
+            {
+                name: '北京',
+                coords: [39.9042, 116.4074],
+                info: '<b>北京市</b><br>中国的首都<br>政治中心',
+                icon: 'capital'
+            },
+            {
+                name: '上海',
+                coords: [31.2304, 121.4737],
+                info: '<b>上海市</b><br>中国的经济中心<br>国际化大都市',
+                icon: 'city'
+            },
+            {
+                name: '广州',
+                coords: [23.1291, 113.2644],
+                info: '<b>广州市</b><br>华南地区核心城市<br>对外贸易中心',
+                icon: 'city'
+            },
+            {
+                name: '深圳',
+                coords: [22.5431, 114.0579],
+                info: '<b>深圳市</b><br>科技创新之城<br>经济特区',
+                icon: 'tech'
+            },
+            {
+                name: '成都',
+                coords: [30.5728, 104.0668],
+                info: '<b>成都市</b><br>西南地区核心城市<br>美食之都',
+                icon: 'city'
+            }
+        ];
+
+        console.log(`📍 准备添加 ${cities.length} 个城市标记`);
+
+        // 创建自定义图标
+        const createIcon = (type) => {
+            const colors = {
+                capital: '#e74c3c',  // 红色 - 首都
+                city: '#3498db',      // 蓝色 - 普通城市
+                tech: '#9b59b6'       // 紫色 - 科技城市
+            };
+            
+            return L.divIcon({
+                html: `<div style="
+                    background-color: ${colors[type]};
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 50%;
+                    border: 3px solid white;
+                    box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+                "></div>`,
+                iconSize: [24, 24],
+                iconAnchor: [12, 12],
+                popupAnchor: [0, -12]
+            });
+        };
+
+        // 添加标记
+        cities.forEach((city, index) => {
+            const marker = L.marker(city.coords, {
+                icon: createIcon(city.icon)
+            }).addTo(map);
+
+            // 绑定弹出框
+            marker.bindPopup(city.info, {
+                maxWidth: 200,
+                className: 'custom-popup'
+            });
+
+            console.log(`  ✅ ${index + 1}. ${city.name} 标记添加成功`);
+        });
+
+        // 添加点击事件获取坐标
+        map.on('click', (e) => {
+            console.log(`📍 点击位置: 纬度 ${e.latlng.lat.toFixed(4)}, 经度 ${e.latlng.lng.toFixed(4)}`);
+        });
+
+        // 地图加载完成后的回调
+        map.on('load', () => {
+            console.log('🎉 地图加载完成！');
+        });
+
+        // 缩放事件
+        map.on('zoomend', () => {
+            console.log(`🔍 当前缩放级别: ${map.getZoom()}`);
+        });
+
+        // 移动事件
+        map.on('moveend', () => {
+            const center = map.getCenter();
+            console.log(`📍 地图中心: ${center.lat.toFixed(4)}, ${center.lng.toFixed(4)}`);
+        });
+
+        console.log('🎊 Leaflet 地图初始化成功完成！');
+        console.log('💡 提示: 点击地图标记查看详细信息');
+    </script>
+</body>
+</html>
